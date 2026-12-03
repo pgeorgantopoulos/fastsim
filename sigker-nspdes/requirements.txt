@@ -1,0 +1,13 @@
+# Direct dependencies of sigker-nspdes (pinned from ~/.venvs/torchspde)
+torch==2.10.0
+numpy==2.2.6
+scipy==1.15.3
+matplotlib==3.10.8
+tqdm==4.67.3
+wandb==0.26.1
+# sigkernel build/runtime deps
+Cython==3.3.1
+numba==0.68.1
+sigkernel @ git+https://github.com/crispitagorico/sigkernel.git@40a583155ea8d2194af0e90dddab37e2659cfcfd
+# notebooks
+ipykernel==7.2.0
