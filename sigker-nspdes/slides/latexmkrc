@@ -1,0 +1,10 @@
+# latexmk: build main.pdf with pdflatex; everything is generated in build/,
+# and only the final PDF is copied back here
+@default_files = ('main.tex');
+$pdf_mode = 1;
+$pdflatex = 'pdflatex -interaction=nonstopmode -file-line-error -synctex=1 %O %S';
+$aux_dir = 'build';
+$out_dir = 'build';
+$out2_dir = '.';
+@out2_exts = ('pdf');
+$clean_ext = 'nav snm vrb gz';

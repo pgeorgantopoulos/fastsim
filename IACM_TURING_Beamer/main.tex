@@ -1,0 +1,16 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{uoc}
+\input{turing-preamble.tex}
+\graphicspath{{logos/}}
+\ifdefined\shownotes
+  \usepackage{pgfpages}
+  \setbeameroption{show notes on second screen=right}
+\else
+  \setbeameroption{hide notes}
+\fi
+\title{IACM use cases in TURING}
+\author{Georgios Arampatzis}
+\date{}
+\begin{document}
+\input{turing-slides.tex}
+\end{document}

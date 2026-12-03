@@ -1,0 +1,563 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{metropolis}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{amsmath,amssymb}
+
+\newcommand{\Tc}{\mathcal{T}}
+
+\title{Neural SPDEs + Signature Kernel Score objective}
+\subtitle{\textit{Training} as in \href{https://github.com/issaz/sigker-nsdes}{github.com/issaz/sigker-nsdes} (Issa et al. 2023) \\
+\textit{Model+Data} as in \href{https://github.com/crispitagorico/torchspde}{github.com/crispitagorico/torchspde} (Salvi et al. 2022)}
+\author{P.~Georgantopoulos}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+% ---------------------------------------------------------------------------
+
+% \begin{frame}{Data, model and loss}
+%   \footnotesize
+%   \renewcommand{\arraystretch}{1.1}
+%   \setlength{\tabcolsep}{4pt}
+%   \begin{tabularx}{\linewidth}{@{}ll>{\raggedright\arraybackslash}X@{}}
+%     \textbf{Data}
+%       & $du = \big(\Delta u + 3u - u^3\big)\,dt + dW$
+%       & $t \in [0, 0.2]$, $x \in [0, 1]$, $u(t,0) = u(t,1) = 0$ \\
+%     {\scriptsize (Salvi et al.}
+%       & $u_0(x) = x(1-x) + 0.5 \sum_{j=1}^{10} \eta_j \frac{\sin(j\pi x)}{j}$
+%       & $j = 1,\dots,10$, $\eta_j \sim \mathcal{N}(0,1)$ \\
+%     {\scriptsize 2022)}
+%       & $y_g(t_n, x_k)$, \; $y_g(t_0, \cdot) = u_{0,g}$
+%       & $n = 0,\dots,31$, \; $k = 1,\dots,64$ \\
+%       & train, test & $g = 1,\dots,40\,960$; \; $g = 1,\dots,1024$ \\
+%     \textbf{Model}
+%       & $\partial_t z = \mathcal{L} z + F_\theta(z) + G_\theta(z)\,\xi$, \; $z(0) = z_0$
+%       & $t \in [0, 0.2]$, $x \in [0,1]$; $\mathcal{L}$ linear, learned via $S$ \\
+%     {\scriptsize (Salvi et al.}
+%       & $z_0 = A u_0$
+%       & $z_0(x_k) \in \mathbb{R}^h$, \; $h \in \{16, 32, 64\}$ \\
+%     {\scriptsize 2022)}
+%       & $z = S_t \star z_0 + S \star \big(F_\theta(z) + G_\theta(z)\,\xi\big)$
+%       & $z(t_n, x_k) \in \mathbb{R}^h$, $\xi(t_n, x_k) \in \mathbb{R}^2$, 4 Picard it. \\
+%       & $u = Q_\theta(z)$
+%       & $u(t_n, x_k) \in \mathbb{R}$ \\
+%     \textbf{Loss}
+%       & \multicolumn{2}{l}{$\mathcal{L} = \frac{1}{b}\sum_{g=1}^{b}\Big[\tfrac{1}{M(M-1)}\textstyle\sum_{i\neq i'} k(x_{g,i},x_{g,i'})
+%           - \tfrac{2}{M}\sum_{i=1}^{M} k(x_{g,i},y_g)\Big]$, \; $x_{g,i} = \mathrm{Gen}_\theta(u_{0,g}, \xi_{g,i})$} \\
+%     {\scriptsize (Issa et al.}
+%       & & $g = 1,\dots,b$, $b = 128$; \; $i, i' = 1,\dots,M$, $M \in \{2, 8, 16\}$ \\
+%     {\scriptsize 2023)}
+%       & $k(x,y) = -\Vert x - y\Vert^\beta$ or signature kernel
+%       & $\Vert x\Vert^2 = \sum_{n=0}^{31}\sum_{k=1}^{64} x(t_n, x_k)^2$, $\beta = 1$ \\
+%       & \texttt{norm}: weight $\Vert u_{0,g}\Vert^{-\beta}$
+%       & $\Vert u_{0,g}\Vert^2 = \sum_{k=1}^{64} u_{0,g}(x_k)^2$ \\
+%       & \texttt{diff}: $+$ forward differences $\Delta_t, \Delta_x$
+%       & $n = 0,\dots,30$ ($\Delta_t$), $k = 1,\dots,63$ ($\Delta_x$) \\
+%       & \texttt{crps}: $+$ CRPS per $\kappa\,\hat u_\kappa(t_n)$
+%       & $n = 0,\dots,31$, \; $\kappa = 1,\dots,64$ \\
+%   \end{tabularx}
+% \end{frame}
+
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Currently...}
+  \textbf{Goal}: Replicate Model + Data + Training from Issa et al.\ 2023 (Neural SDEs) for their SPDE data case.\\
+  \textbf{Adaptation}: switched to Ginzburg--Landau data, instead of real LOB which don't scale to 2D
+
+  Overall:
+  \begin{itemize}
+    \item \textbf{Model}: as in NSPDEs (Salvi et al.\ 2022)
+    \item \textbf{Data}: 1D stochastic Ginzburg--Landau
+    \item \textbf{Training}: Signature kernel score
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Neural SPDE + signature kernel}
+  \begin{minipage}{0.72\linewidth}\centering
+    \includegraphics[height=0.60\textheight]{figs/nspde.png}
+  \end{minipage}\hfill
+  \begin{minipage}{0.25\linewidth}\small
+    \textbf{Model}: shared by Salvi et al.\ 2022 (Neural SPDEs) and Issa et al.\ 2023
+  \end{minipage}\\[2pt]
+  \begin{minipage}{0.72\linewidth}\centering
+    \includegraphics[height=0.24\textheight]{figs/kernel-score.png}
+  \end{minipage}\hfill
+  \begin{minipage}{0.25\linewidth}\small
+    \textbf{Loss}: from Issa et al.\ 2023
+  \end{minipage}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{GL data and reconstruction loss}
+  % notebook outputs of gl-data.ipynb (cells 7 and 5)
+  \centering
+  \includegraphics[width=0.71\linewidth]{figs/gl-data-fields.png}\\[2pt]
+  \begin{minipage}[c]{0.34\linewidth}
+    \includegraphics[width=\linewidth]{figs/gl-data-u0.png}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{0.62\linewidth}
+    \raggedright
+    \textbf{Reconstruction loss} (Salvi et al.\ 2022): relative pathwise $L^2$ error
+    \[
+      \mathcal{L} = \frac{1}{B}\sum_{i=1}^{B}
+        \frac{\Vert u_\theta(u_{0,i}, \xi_i) - y_i\Vert_2}{\Vert y_i\Vert_2}
+    \]
+    {\small $\xi_i$: noise realisation that generated $y_i$}
+  \end{minipage}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Data}
+  \textbf{Stochastic Ginzburg--Landau}:
+  \[
+    du = \big(\Delta u + 3u - u^3\big)\,dt + dW, \quad t=[0,T]    
+  \]
+  \[
+    u(0,t) = u(1,t) = 0
+  \]  
+  \[
+  u(x,0) = u_0(x) = x(1-x) + 0.5 \sum_{k\le 10} \eta_k \frac{\sin(k\pi x)}{k}, \quad \eta_j \sim \mathcal{N}(0,1)
+  \]
+  \[
+  y^{(i,k)} = u(x, t|dW^{(i)}, u_0^{(k)}), \quad i = 1,\dots,B, k=1,\dots,K
+  \]
+  \begin{itemize}
+    \item grid: $\Big\{x_{n_x}\in[0,1],t_{n_t}\in[0,0.2] \mid x_{n_x}=\dfrac{x_{N_x}}{N_x},\ t_{n_t}=\dfrac{t_{N_t}}{N_t}\Big\}$, with $N_x=64, N_t=32$.
+  \end{itemize}
+\end{frame}
+
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Model + Training}
+  \textbf{Model} (Neural SPDE, Salvi et al.\ 2022)
+  \[
+    z_0 = A_{\theta}( u_0^{(k)} ), \qquad
+    z = S_t \star z_0 + S \star \big(F_\theta(z) + G_\theta(z)\,\xi^{(m)}\big), \qquad
+    u^{(m,k)} = Q_\theta(z^{(m,k)}|u_0^{(k)})
+  \]
+
+  \textbf{Training}: signature kernel score (Issa et al.\ 2023). \\
+  For all real solutions $y^{(i,k)}$ from the same $u_0^{(k)}$:
+
+  \[
+    \lambda^{(k)} = \frac{1}{B}\sum_{i=1}^{B}\Big[
+       \frac{1}{M(M-1)}\sum_{m'\neq m} k_{\mathrm{sig}}\big(u_i^{(m,k)},u_i^{(m',k)}\big) - \frac{2}{M}\sum_{m=1}^{M} k_{\mathrm{sig}}\big(u_i^{(m,k)},y^{(i,k)}\big)\Big]
+  \]
+  \[
+    \mathcal{L} = \frac{1}{K}\sum_{k=1}^{K}\lambda^{(k)}
+  \]
+  with $k=0,\dots,K(=1024)$,\ $i=0,\dots,B(=128)$,\ $m=0,\dots,M(=16)$\\
+
+\end{frame}
+
+\begin{frame}{\*Signature kernel $k_{sig}$}
+  \noindent\colorbox{black!6}{\begin{minipage}{\dimexpr\linewidth-2\fboxsep}
+  \setlength{\abovedisplayskip}{2pt}\setlength{\belowdisplayskip}{2pt}
+  \textbf{Signature kernel} of $u, v$: Let $x_n = u(\cdot, t_n)$, $y_m = v(\cdot, t_m)$.\\
+  Kernel of choice: RBF $\kappa_\sigma(a,b)=e^{-|a-b|^2/\sigma}$. Compute
+  \[
+    g^\sigma_{nm} = \kappa_\sigma(x_{n+1},y_{m+1}) + \kappa_\sigma(x_n,y_m) - \kappa_\sigma(x_n,y_{m+1}) - \kappa_\sigma(x_{n+1},y_m)
+  \]
+  \[
+    k^\sigma_{\mathrm{sig}}(u,v) \approx 1 + \textstyle\sum_{n,m} g^\sigma_{nm} + \sum_{n_1<n_2,\ m_1<m_2} g^\sigma_{n_1m_1}\,g^\sigma_{n_2m_2} + \dots
+  \]
+  \[
+    k_{\mathrm{sig}}(u,v) = \frac{1}{|\Sigma|}\textstyle\sum_{\sigma\in\Sigma} k^\sigma_{\mathrm{sig}}(u,v), \qquad \Sigma = \{0.82,\ 6.56,\ 52.5\}
+  \]
+  \end{minipage}}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Real vs fake}
+  % solutions #0-5 of the notebook figure (100 dpi: 1 px = 0.72 bp), colorbar cut
+  \centering \texttt{sigkernel}\\[0.3em]
+  \includegraphics[width=\linewidth, trim=0 0 121bp 0, clip]{figs/gl-sigkernel-real-vs-generated.png}
+
+  \vspace{0.8em}
+  \raggedright\small
+  Real vs Fake solutions. One $u_0$ per column.
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Mean $\pm$ std}
+  % notebook figures without their suptitle (100 dpi: 1 px = 0.72 bp)
+  \centering \texttt{sigkernel}\\[0.2em]
+  \begin{tabular}{@{}r@{\hspace{0.5em}}c@{}}
+    \raisebox{0.74cm}{\parbox[c]{1.4cm}{\raggedleft\scriptsize $u_0^{(0)}$\\ $\|u_0\| = 2.76$}} &
+    \includegraphics[height=1.52cm, trim=0 0 0 28.8bp, clip]{figs/gl-sigkernel-profiles-0.png}\\
+    \raisebox{0.74cm}{\parbox[c]{1.4cm}{\raggedleft\scriptsize $u_0^{(1)}$\\ $\|u_0\| = 1.92$}} &
+    \includegraphics[height=1.52cm, trim=0 0 0 28.8bp, clip]{figs/gl-sigkernel-profiles-1.png}\\
+    \raisebox{0.74cm}{\parbox[c]{1.4cm}{\raggedleft\scriptsize $u_0^{(2)}$\\ $\|u_0\| = 2.72$}} &
+    \includegraphics[height=1.52cm, trim=0 0 0 28.8bp, clip]{figs/gl-sigkernel-profiles-2.png}
+  \end{tabular}
+  
+  Mean $\pm$ std of $u(x,t_{n_t})$. $B_{test} = 256$ solutions per $u_0$.
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Kolmogorov-Smirnov test (Issa et al.\ 2023)}
+  \centering
+  \includegraphics[width=0.82\linewidth]{figs/gl-norm-energy-crps-point.pdf}
+
+  \vspace{0.3em}
+  \raggedright\small
+  Solutions from the same $u_0$ differ only by the noise. At each grid point $(x_{n_x}, t_{n_t})$, compare
+  the empirical CDFs of $u(x_{n_x}, t_{n_t})$ over $N$ real solutions $y_j$ and $N$ fake solutions $x_j$:
+  \[
+    D_{n_t,n_x} = \sup_z \big|\hat F^{y}_{n_t,n_x}(z) - \hat F^{x}_{n_t,n_x}(z)\big|, \qquad
+    \hat F^{y}_{n_t,n_x}(z) = \tfrac{1}{N}\textstyle\sum_{j=1}^{N} \mathbf{1}\{y_j(x_{n_x}, t_{n_t}) \le z\}
+  \]
+  $p_{n_t,n_x} = \Pr(D \ge D_{n_t,n_x})$ if both laws are equal; accepted if $p_{n_t,n_x} > 0.05$.
+
+  \vspace{0.3em}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{KS test}
+  % eval.plot_ks_cdf: both panels from the same solutions
+  \centering \texttt{sigkernel}, $u_0^{(0)}$\\[0.3em]
+  \includegraphics[width=0.92\linewidth]{figs/gl-sigkernel-ks-cdf.pdf}
+
+  \vspace{0.3em}
+  \raggedright\small
+  Left: $\hat F^{y}_{n_t,n_x}$ and $\hat F^{x}_{n_t,n_x}$ at $\circ$; $D_{n_t,n_x}$ is their largest gap (black bar).\\
+  Right: the same test on every $(x_{n_x}, t_{n_t})$, one $p_{n_t,n_x}$ per grid point. For $u_0^{(0)}$
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{KS test given $u_0$}
+  % panels of the notebook figure (100 dpi: 1 px = 0.72 bp): marginal at t = T, KS map
+  \centering \texttt{sigkernel}\\[0.2em]
+  \begin{columns}[T]
+    \begin{column}{0.32\linewidth}
+      \centering \footnotesize $u_0^{(0)}$, $\|u_0\| = 2.76$\\
+      \includegraphics[height=2.3cm, trim=653.8bp 0 325.4bp 0, clip]{figs/gl-sigkernel-ks-marginals-0.png}\\
+      \includegraphics[height=2.3cm, trim=961.2bp 0 0 0, clip]{figs/gl-sigkernel-ks-marginals-0.png}\\
+      \small accepted: 54\%
+    \end{column}
+    \begin{column}{0.32\linewidth}
+      \centering \footnotesize $u_0^{(1)}$, $\|u_0\| = 1.92$\\
+      \includegraphics[height=2.3cm, trim=653.8bp 0 325.4bp 0, clip]{figs/gl-sigkernel-ks-marginals-1.png}\\
+      \includegraphics[height=2.3cm, trim=961.2bp 0 0 0, clip]{figs/gl-sigkernel-ks-marginals-1.png}\\
+      \small accepted: 55\%
+    \end{column}
+    \begin{column}{0.32\linewidth}
+      \centering \footnotesize $u_0^{(2)}$, $\|u_0\| = 2.72$\\
+      \includegraphics[height=2.3cm, trim=653.8bp 0 325.4bp 0, clip]{figs/gl-sigkernel-ks-marginals-2.png}\\
+      \includegraphics[height=2.3cm, trim=961.2bp 0 0 0, clip]{figs/gl-sigkernel-ks-marginals-2.png}\\
+      \small accepted: 48\%
+    \end{column}
+  \end{columns}
+
+  \vspace{0.2em}
+  \raggedright\scriptsize
+  Accepted 6--82\% (median 47\%) over all 256 test $u_0$s, lower for larger $\|u_0\|$; $N = 256$ per side.
+  Top: marginal at $t = T$, $x = 0.51$ (blue real, orange fake).
+  Bottom: KS p-value on every $(x, t \ge 1)$; accepted at 5\%.
+\end{frame}
+
+% ===========================================================================
+% 2D Ginzburg--Landau: gl2d-sigkernel.ipynb, ckpt2026-11-28_15-28_step003000.pt
+% ---------------------------------------------------------------------------
+\begin{frame}{2D Ginzburg--Landau: assumptions and changes}
+  \scriptsize
+  \setlength{\abovedisplayskip}{1pt}\setlength{\belowdisplayskip}{1pt}
+  $du = \big(\Delta u + 3u - u^3\big)\,dt + dW$ on $(x,y)\in[0,1]^2$, $u = 0$ on the boundary, $t\in[0,0.2]$
+
+  \vspace{0.3em}
+  \textbf{Assumptions}
+  \begin{itemize}\setlength{\itemsep}{0pt}
+    \item Space-time white noise makes $\Phi^4_2$ ill-posed ($u^3$ needs renormalisation) $\Rightarrow$
+      colored $Q$-Wiener $W = \sum_{jk} q_{jk}^{1/2} e_j(x)e_k(y)\beta_{jk}$, $q_{jk} = \big(\tfrac{2}{j^2+k^2}\big)^{s}$, $s = 1.5 > 1$ (trace class, $q_{11}=1$)
+    \item Generator noise $\xi$ uses the same $q_{jk}$: the spatial noise covariance is assumed known
+    \item $k_{\mathrm{sig}}$: $u$ is a path in $t$ of whole $(x,y)$ slices; RBF on the Frobenius distance $\Vert x_n - y_m\Vert_F$, no spatial structure in the kernel
+  \end{itemize}
+
+  \vspace{0.2em}
+  \textbf{What changes} (everything else as in 1D: $K$, $B$, $M$, $N_t$, $T$, $h$, Picard it., dyadic order 2, lr, 3000 steps)\\[0.2em]
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    & 1D & 2D \\
+    \midrule
+    data noise $dW$ & space-time white & colored, $s = 1.5$ \\
+    $u_0$ & $x(1-x) + 0.5\sum_{k\le 10}\eta_k\frac{\sin(k\pi x)}{k}$
+          & $4x(1-x)y(1-y) + 0.5\sum_{j,k\le 5}\eta_{jk}\frac{\sin(j\pi x)\sin(k\pi y)}{\sqrt{j^2+k^2}}$ \\
+    space grid & $N_x = 64$ & $N_x = N_y = 16$ \\
+    generator noise $\xi$ & white & colored, $s = 1.5$ \\
+    Fourier modes $(x[,y],t)$ & $(32, 16)$ & $(8, 8, 16)$ \\
+    parameters & 532\,K & 1056\,K \\
+    RBF $\Sigma$ & $\{0.82, 6.56, 52.5\}$ & $\{1.42, 11.3, 90.6\}$ \\
+    $u_0$'s per step & $64 \times 1$ & $16 \times 4$ grad.\ accumulation (24\,GB GPU) \\
+    \bottomrule
+  \end{tabular}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Real vs fake (2D)}
+  % notebook figures (eval run 3 Dec): first test solution of test u0 #0-2 and one generated from the same u0,
+  % one colour scale for all; colorbar cut on the first two (100 dpi: 1 px = 0.72 bp)
+  \centering \texttt{sigkernel 2D}\\[0.3em]
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{@{}c@{\hspace{0.3em}}c@{\hspace{0.3em}}c@{}}
+    \footnotesize $u_0^{(0)}$ & \footnotesize $u_0^{(1)}$ & \footnotesize $u_0^{(2)}$\\
+    \includegraphics[height=3cm, trim=0 0 84bp 0, clip]{figs/gl2d-sigkernel-real-vs-generated-0.png} &
+    \includegraphics[height=3cm, trim=0 0 84bp 0, clip]{figs/gl2d-sigkernel-real-vs-generated-1.png} &
+    \includegraphics[height=3cm]{figs/gl2d-sigkernel-real-vs-generated-2.png}
+  \end{tabular}}
+
+  \vspace{0.8em}
+  \raggedright\small
+  Real vs Fake solutions, $(x, y)$ slices at four times. One $u_0$ per column, same colour scale.
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Mean and std error given $u_0$ (2D)}
+  % notebook figures (eval run 3 Dec): eval2d.plot_conditional_diff for test u0 #0-2, suptitle cut (100 dpi: 1 px = 0.72 bp)
+  \centering \texttt{sigkernel 2D}\\[0.2em]
+  \begin{tabular}{@{}r@{\hspace{0.5em}}c@{}}
+    \raisebox{0.9cm}{\parbox[c]{1.4cm}{\raggedleft\scriptsize $u_0^{(0)}$\\ $\|u_0\| = 5.75$}} &
+    \includegraphics[height=1.62cm, trim=0 0 0 18bp, clip]{figs/gl2d-sigkernel-cond-diff-0.png}\\
+    \raisebox{0.9cm}{\parbox[c]{1.4cm}{\raggedleft\scriptsize $u_0^{(1)}$\\ $\|u_0\| = 5.89$}} &
+    \includegraphics[height=1.62cm, trim=0 0 0 18bp, clip]{figs/gl2d-sigkernel-cond-diff-1.png}\\
+    \raisebox{0.9cm}{\parbox[c]{1.4cm}{\raggedleft\scriptsize $u_0^{(2)}$\\ $\|u_0\| = 8.02$}} &
+    \includegraphics[height=1.62cm, trim=0 0 0 18bp, clip]{figs/gl2d-sigkernel-cond-diff-2.png}
+  \end{tabular}
+
+  \vspace{0.1em}
+  \raggedright\scriptsize
+  Generated minus true, on the $(t, x)$ plane at $y = 0.53$, over 256 solutions each, in standard-error units:
+  $z_m = (m_g - m_r)/\sqrt{(s_r^2 + s_g^2)/n}$, $z_s = (s_g - s_r)/\sqrt{(s_r^2 + s_g^2)/2n}$. An exact generator gives $|z| \lesssim 2$.
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Mean $\pm$ std given $u_0$ (2D)}
+  % notebook figures (eval run 3 Dec): eval2d.plot_conditional_cuts for test u0 #0-2, suptitle cut (100 dpi: 1 px = 0.72 bp)
+  \centering \texttt{sigkernel 2D}\\[0.2em]
+  \begin{tabular}{@{}r@{\hspace{0.5em}}c@{}}
+    \raisebox{0.9cm}{\parbox[c]{1.4cm}{\raggedleft\scriptsize $u_0^{(0)}$\\ $\|u_0\| = 5.75$}} &
+    \includegraphics[height=1.82cm, trim=0 0 0 28.8bp, clip]{figs/gl2d-sigkernel-cuts-0.png}\\
+    \raisebox{0.9cm}{\parbox[c]{1.4cm}{\raggedleft\scriptsize $u_0^{(1)}$\\ $\|u_0\| = 5.89$}} &
+    \includegraphics[height=1.82cm, trim=0 0 0 28.8bp, clip]{figs/gl2d-sigkernel-cuts-1.png}\\
+    \raisebox{0.9cm}{\parbox[c]{1.4cm}{\raggedleft\scriptsize $u_0^{(2)}$\\ $\|u_0\| = 8.02$}} &
+    \includegraphics[height=1.82cm, trim=0 0 0 28.8bp, clip]{figs/gl2d-sigkernel-cuts-2.png}
+  \end{tabular}
+
+  \vspace{0.1em}
+  \raggedright\scriptsize
+  Cut $u(t, x, y = 0.53)$ given $u_0$: mean $\pm$ std over 256 true and 256 generated solutions, at four times.
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Mean $\pm$ std (2D)}
+  % notebook figure: plot_population_stats on all test solutions
+  \centering \texttt{sigkernel 2D}\\[0.3em]
+  \includegraphics[width=\linewidth]{figs/gl2d-sigkernel-pop-stats.png}
+
+  \vspace{0.3em}
+  \raggedright\small
+  Population, not given $u_0$: all 256 test $u_0$'s $\times$ 256 solutions.
+  Left: mean of $u$ over solutions and $(x,y)$. Right: std over solutions, averaged over $(x,y)$.
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{KS test given $u_0$ (2D)}
+  % panels 3-5 of the notebook figure (100 dpi: 1 px = 0.72 bp): marginal at t = T, mean D vs t, D map at T
+  \centering \texttt{sigkernel 2D}\\[0.2em]
+  \begin{tabular}{@{}r@{\hspace{0.5em}}c@{}}
+    \raisebox{0.8cm}{\parbox[c]{1.9cm}{\raggedleft\scriptsize $u_0^{(0)}$, $\|u_0\| = 5.75$\\ accepted: 68\%}} &
+    \includegraphics[height=1.65cm, trim=586.8bp 0 0 0, clip]{figs/gl2d-sigkernel-ks-marginals-0.png}\\
+    \raisebox{0.8cm}{\parbox[c]{1.9cm}{\raggedleft\scriptsize $u_0^{(1)}$, $\|u_0\| = 5.89$\\ accepted: 65\%}} &
+    \includegraphics[height=1.65cm, trim=586.8bp 0 0 0, clip]{figs/gl2d-sigkernel-ks-marginals-1.png}\\
+    \raisebox{0.8cm}{\parbox[c]{1.9cm}{\raggedleft\scriptsize $u_0^{(2)}$, $\|u_0\| = 8.02$\\ accepted: 43\%}} &
+    \includegraphics[height=1.65cm, trim=586.8bp 0 0 0, clip]{figs/gl2d-sigkernel-ks-marginals-2.png}
+  \end{tabular}
+
+  \vspace{0.1em}
+  \raggedright\scriptsize
+  Accepted 20--82\% (median 60\%) over the first 32 test $u_0$'s, lower for larger $\|u_0\|$; $N = 256$ per side.
+  Left: marginal at $t = T$, $(x,y) = (0.53, 0.53)$. Middle: mean KS $D$ over $(x,y)$ vs $t$ (dashed: exact generator). Right: KS $D$ map at $t = T$.
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Model recovery}
+  % panels of the notebook figure (100 dpi: 1 px = 0.72 bp): L, G / residual, F
+  \begin{columns}[c]
+    \begin{column}{0.63\linewidth}
+      \centering
+      \includegraphics[height=3.1cm, trim=0 0 1127.5bp 0, clip]{figs/gl-sigkernel-recovery.png}\hspace{0.3em}%
+      \includegraphics[height=3.1cm, trim=377.3bp 0 755.3bp 0, clip]{figs/gl-sigkernel-recovery.png}\\[0.2em]
+      \includegraphics[height=3.1cm, trim=749.5bp 0 376.6bp 0, clip]{figs/gl-sigkernel-recovery.png}\hspace{0.3em}%
+      \includegraphics[height=3.1cm, trim=1128.2bp 0 0 0, clip]{figs/gl-sigkernel-recovery.png}
+    \end{column}
+    \begin{column}{0.36\linewidth}
+      \raggedright\scriptsize
+      \setlength{\abovedisplayskip}{2pt}\setlength{\belowdisplayskip}{2pt}
+      \setlength{\abovedisplayshortskip}{2pt}\setlength{\belowdisplayshortskip}{2pt}
+      256 test $u_0$'s $\times$ 256 solutions.
+
+      \vspace{0.3em}
+      $u_k(t) = \langle u(\cdot, t), \sqrt{2}\sin(k\pi x)\rangle$, $h = T/31$.
+      OLS per mode, pooled over solutions and $t$:
+      \[ u_k(t+h) = a_k u_k(t) + b_k + \varepsilon_k \]
+      \textbf{L}: $\hat\lambda_k = -\log(a_k)/h$; SPDE $(k\pi)^2 - 3$, linearised at $u = 0$.
+
+      \vspace{0.3em}
+      \textbf{G}: $\hat\sigma^2_k = 2\hat\lambda_k \mathrm{Var}(\varepsilon_k)/(1 - a_k^2)$; SPDE $\sigma^2 = 1$.
+
+      \vspace{0.3em}
+      \textbf{Residual std}: $\mathrm{Var}(\varepsilon_k)^{1/2}$. Grey: $a_k \le 0.05$ on real solutions, $\hat\lambda_k$ and $\hat\sigma^2_k$ not separable.
+
+      \vspace{0.3em}
+      \textbf{F}: $c_p$ by weighted least squares over $k \le 8$,
+      \[ \frac{u_k(t+h) - d_k u_k(t)}{(1 - d_k)/\ell_k} = \sum_{p=1}^{3} c_p\, (u^p)_k + \text{noise} \]
+      $\ell_k = (k\pi)^2$, $d_k = e^{-\ell_k h}$, $(u^p)_k$ sine coefficient of $u^p$; SPDE $c = (3, 0, -1)$.
+      Bars: $\pm 2$ s.e.\ over $u_0$s.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Real vs fake}
+  % solutions #0-5 of the notebook figure (100 dpi: 1 px = 0.72 bp), colorbar cut
+  \centering
+  \begin{tabular}{@{}c@{\hspace{0.4em}}c@{}}
+    \rotatebox{90}{\parbox{2.8cm}{\centering\scriptsize\texttt{norm\_energy\_crps}}} &
+    \includegraphics[height=2.8cm, trim=0 0 121bp 0, clip]{figs/gl-norm-energy-crps-real-vs-generated.png}\\[0.2em]
+    \rotatebox{90}{\parbox{2.8cm}{\centering\scriptsize\texttt{norm\_energy\_diff}}} &
+    \includegraphics[height=2.8cm, trim=0 0 121bp 0, clip]{figs/gl-norm-energy-diff-real-vs-generated.png}
+  \end{tabular}
+
+  \vspace{0.3em}
+  \raggedright\small
+  Real test solutions (top) and fake solutions from the same $u_0$ (bottom), $(x, t)$ plane.
+  Same test solutions and colour scale in both.
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{KS test given $u_0$}
+  % panels of the notebook figure (100 dpi: 1 px = 0.72 bp): marginal at t = T, KS map
+  \begin{columns}[T]
+    \begin{column}{0.49\linewidth}
+      \centering \texttt{norm\_energy\_crps}\\[0.3em]
+      \includegraphics[height=2.9cm, trim=653.8bp 0 325.4bp 0, clip]{figs/gl-norm-energy-crps-ks-marginals-0.png}\hfill
+      \includegraphics[height=2.9cm, trim=961.2bp 0 0 0, clip]{figs/gl-norm-energy-crps-ks-marginals-0.png}\\[0.3em]
+      \small accepted: \textbf{80\%} ($u_0^{(0)}$), \textbf{75--85\%} ($u_0^{(0)}$--$u_0^{(9)}$)
+    \end{column}
+    \begin{column}{0.49\linewidth}
+      \centering \texttt{norm\_energy\_diff}\\[0.3em]
+      \includegraphics[height=2.9cm, trim=653.8bp 0 325.4bp 0, clip]{figs/gl-norm-energy-diff-ks-marginals-0.png}\hfill
+      \includegraphics[height=2.9cm, trim=961.2bp 0 0 0, clip]{figs/gl-norm-energy-diff-ks-marginals-0.png}\\[0.3em]
+      \small accepted: 64\% ($u_0^{(0)}$), 54--72\% ($u_0^{(0)}$--$u_0^{(9)}$)
+    \end{column}
+  \end{columns}
+
+  \vspace{0.8em}
+  \small
+  $u_0^{(0)}$.
+  Left: marginal at $t = T$, $x = 0.51$ (blue real, orange fake).
+  Right: KS p-value on every $(x, t)$, $t \ge 1$; accepted at 5\%.
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Mean $\pm$ std of $u(\cdot, t)$ given $u_0$}
+  % notebook figure without its suptitle (100 dpi: 1 px = 0.72 bp)
+  \texttt{norm\_energy\_crps}\\
+  \includegraphics[width=0.9\linewidth, trim=0 0 0 28.8bp, clip]{figs/gl-norm-energy-crps-profiles-0.png}\\[0.3em]
+  \texttt{norm\_energy\_diff}\\
+  \includegraphics[width=0.9\linewidth, trim=0 0 0 28.8bp, clip]{figs/gl-norm-energy-diff-profiles-0.png}
+
+  \vspace{0.3em}
+  \small
+  $u_0^{(0)}$: mean $\pm$ std over solutions of $u(x, t)$ at four times.
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Model recovery}
+  % whole figure, stored output of each notebook's SPDE recovery cell
+  \texttt{norm\_energy\_crps}\\
+  \includegraphics[width=0.94\linewidth]{figs/gl-norm-energy-crps-recovery.png}\\[0.3em]
+  \texttt{norm\_energy\_diff}\\
+  \includegraphics[width=0.94\linewidth]{figs/gl-norm-energy-diff-recovery.png}
+
+  \vspace{0.3em}
+  \small
+  Same estimators as the earlier model recovery slide: 16 test $u_0$'s $\times$ 512 solutions.
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Results}
+  \footnotesize
+  \centering
+  \begin{tabular}{lrrcccc}
+    \toprule
+    Loss & $M$ & $h$ & Std at $T$ & KS accepted & Pooled sigkernel & ES \\
+    \midrule
+    real law                    &    &    & 0.29--0.31 &          & $-2.73$ & 8.54 \\
+    \midrule
+    \texttt{sigkernel}          & 16 & 32 & \textbf{0.31--0.33} & 5--28\% & $-2.52$ & 9.32 \\
+    \texttt{energy}             &  8 & 16 & 0.38       & 18--31\% & $-2.60$ & 8.61 \\
+    \texttt{energy\_diff}       & 16 & 64 & 0.38--0.41 & 41--64\% & \textbf{$-$3.18} & 8.57 \\
+    \midrule
+    \texttt{norm\_energy}       & 16 & 32 & 0.34--0.35 & 52--65\% & $-2.46$ & 8.57 \\
+    \texttt{norm\_energy\_h1}   & 16 & 32 & 0.33--0.36 & 1--4\%   & $-2.93$ & 8.87 \\
+    \texttt{norm\_energy\_crps} & 16 & 32 & 0.32--0.34 & \textbf{48--86\%} & $-2.69$ & 8.58 \\
+    \texttt{norm\_energy\_diff} & 16 & 32 & 0.37--0.40 & 36--67\% & $-3.01$ & \textbf{8.56} \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.6em}
+  \raggedright\scriptsize
+  3000 steps
+  Std at $T$, KS (share of $(x, t)$ marginals with $p>0.05$): test $u_0^{(0)}$--$u_0^{(2)}$.
+  Pooled sigkernel: 512 test solutions.
+  ES: \texttt{energy} score, $M=16$, all test $u_0$s ($\pm 0.04$).
+  \texttt{sigkernel}: raw $u$, 1024 train $u_0$s $\times$ 128.\\
+  Bold: best per column (std closest to real, highest KS, lowest score).
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{KL given $u_0$: whole path}
+  $\mathrm{KL}\big(\mathcal{N}(\hat\mu_{\text{real}}, \hat\Sigma_{\text{real}})
+    \,\Vert\, \mathcal{N}(\hat\mu_{\text{fake}}, \hat\Sigma_{\text{fake}})\big)$
+  on sine coefficients $\hat u_k(t)$, $k \le 4$, $t \ge 1$ ($d = 124$)
+
+  \vspace{0.4em}
+  \centering
+  \includegraphics[height=5.3cm]{figs/kl.pdf}
+
+  \raggedright\scriptsize
+  Real vs real: KL against $N$ fresh real solutions (estimator bias), 8.7--9.3 at $N = 1000$.\\
+  \texttt{sigkernel}: all 256 test $u_0$s, $N = 256$ (real vs real 55--67; dashed line: mean over all rows).
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Results: causal + sine convolution}
+  \texttt{norm\_energy}, same data, only the convolution changes:
+
+  \vspace{0.5em}
+  \centering\small
+  \begin{tabular}{lcccc}
+    \toprule
+    Convolution & Excess over real law & KS accepted & Std at $t=0$ & Std at $T$ \\
+    \midrule
+    periodic $x$, circular $t$ & $0.048 \pm 0.012$  & 23\% & 0.24 & \textbf{0.29--0.30} \\
+    causal $t$, sine $x$  & \textbf{$-$0.011 $\pm$ 0.012} & \textbf{64\%} & \textbf{0} & 0.33--0.35 \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{1em}
+  \raggedright\normalsize
+  \begin{itemize}
+    \item ES gain $-0.215 \pm 0.024$; $M$, width, lr, data size, $\Delta$ terms, $u_0$ weight: within noise
+    \item \texttt{norm\_energy\_diff} recovers drift on $(u,u^2,u^3)$:
+      $(7.1, -1.4, -3.1)$ vs $(3.1, 0.0, -1.0)$ on real solutions
+      (\texttt{energy\_diff}: $(4.8, 1.5, 1.5)$ vs $(3.0, 0.0, -0.7)$)
+  \end{itemize}
+\end{frame}
+
+\end{document}

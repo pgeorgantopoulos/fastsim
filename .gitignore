@@ -10,6 +10,20 @@ __pycache__/
 *.pt
 *.hdf5
 *.hd5
+*.hdf
+
+# latex generated files
+*.aux
+*.bbl
+*.blg
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.snm
+*.syntex.gz
+*.toc
+*.out
+*.log
 
 # Distribution / packaging
 .Python
@@ -82,6 +96,7 @@ target/
 
 # Jupyter Notebook
 .ipynb_checkpoints
+checkpoints/
 
 # IPython
 profile_default/

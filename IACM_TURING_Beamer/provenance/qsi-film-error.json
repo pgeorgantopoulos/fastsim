@@ -1,0 +1,50 @@
+{
+  "quantity": "qsi",
+  "method": "TCN–FiLM",
+  "validation_selected_version": {
+    "quantity": "qsi",
+    "version": "gated64",
+    "architecture": "film",
+    "validation_level": "0.020135025384907548"
+  },
+  "selection": "Minimum pooled two-seed VALIDATION relative level error within archived TCN–FiLM candidates; no test-based version or seed selection.",
+  "ranking_source": "source-17",
+  "ranking_sha256": "93c844520f954c86a55337e29d1bece15b8328688bcaac19ef433cc4568f1993",
+  "W_seconds": 15,
+  "H_seconds": 1,
+  "time_interval_seconds": [
+    21,
+    300
+  ],
+  "n_unseen_scenarios": 745,
+  "seeds": [
+    7,
+    17
+  ],
+  "pooled_relative_L2": 0.018254710369479735,
+  "plotted_TCN_pooled_relative_L2": 0.018504013306036522,
+  "per_seed": [
+    {
+      "seed": 7,
+      "n_points": 206361,
+      "error_sum_squares": 2.3991800011802458e+17,
+      "truth_sum_squares": 7.245767292506221e+20,
+      "plain_error_sum_squares": 2.4667849014048672e+17,
+      "relative_L2": 0.01819655713103133,
+      "predictions": "source-18",
+      "sha256": "980e922418c3d2ee04eeac5028135bfcd1bb9197f98fa8131dacca1778d83f1a"
+    },
+    {
+      "seed": 17,
+      "n_points": 206361,
+      "error_sum_squares": 2.4298985656737203e+17,
+      "truth_sum_squares": 7.245767292506221e+20,
+      "plain_error_sum_squares": 2.495094925364814e+17,
+      "relative_L2": 0.018312678939038242,
+      "predictions": "source-19",
+      "sha256": "289f7f0ebb315adbce5e43e0e0d7deee4aada5805258c2efd705f9b30bcfaca8"
+    }
+  ],
+  "display": "TCN approximately 1.85%, TCN–FiLM approximately 1.83%, both order 10^-2. Only the plain TCN curve is plotted; FiLM curve omitted for clarity.",
+  "support_check": "Truth, origin, time and simulation arrays match the plotted TCN archives exactly for each seed. Squared sums pool points and seeds; predictions are not ensembled."
+}

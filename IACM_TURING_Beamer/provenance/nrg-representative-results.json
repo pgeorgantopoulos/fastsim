@@ -1,0 +1,121 @@
+{
+  "supervised": {
+    "representative": "Forecast-assisted TCN classifier, 15 s history / 5 s learned sensor forecast, seed 7",
+    "summary": {
+      "runs": 75,
+      "early_warning_recall": 1.0,
+      "missed_events": 0,
+      "false_alarm_episodes": 0,
+      "healthy_hours": 6.038088427777778,
+      "false_alarms_per_hour": 0.0,
+      "fraction_runs_with_pretrip_alarm": 0.0,
+      "median_lead_seconds": 5.093910000000051,
+      "min_lead_seconds": 1.9548999999999523,
+      "mean_credited_lead_seconds": 5.175920266666687,
+      "lead_time_coverage": {
+        "0.5": 1.0,
+        "1": 1.0,
+        "2": 0.9733333333333334,
+        "3": 0.8533333333333334,
+        "5": 0.5333333333333333,
+        "10": 0.013333333333333334
+      }
+    },
+    "policy": {
+      "score_column": 2,
+      "score_name": "within_5s",
+      "threshold": 0.05,
+      "persistence": 1
+    },
+    "selected_on": "validation",
+    "split": [
+      350,
+      75,
+      75
+    ]
+  },
+  "normal_only": {
+    "representative": "All-88-channel healthy-only TCN, 5 s history / 5 s trained forecast; next-observation residual detector",
+    "rows": [
+      {
+        "group": "all",
+        "seed": "",
+        "detector": "persistence",
+        "runs": "500",
+        "early_warning_recall": "1.0",
+        "missed_events": "0",
+        "false_alarm_episodes": "10",
+        "healthy_hours": "41.132678258333335",
+        "false_alarms_per_hour": "0.24311570321764875",
+        "fraction_runs_with_pretrip_alarm": "0.02",
+        "median_lead_seconds": "4.725680000000011",
+        "min_lead_seconds": "1.7043800000001283",
+        "mean_credited_lead_seconds": "4.990163500000004"
+      },
+      {
+        "group": "all",
+        "seed": "7",
+        "detector": "tcn_next_sample",
+        "runs": "500",
+        "early_warning_recall": "1.0",
+        "missed_events": "0",
+        "false_alarm_episodes": "6",
+        "healthy_hours": "41.132678258333335",
+        "false_alarms_per_hour": "0.14586942193058924",
+        "fraction_runs_with_pretrip_alarm": "0.012",
+        "median_lead_seconds": "4.725680000000011",
+        "min_lead_seconds": "1.7043800000001283",
+        "mean_credited_lead_seconds": "4.990379300000004"
+      },
+      {
+        "group": "all",
+        "seed": "17",
+        "detector": "tcn_next_sample",
+        "runs": "500",
+        "early_warning_recall": "1.0",
+        "missed_events": "0",
+        "false_alarm_episodes": "5",
+        "healthy_hours": "41.132678258333335",
+        "false_alarms_per_hour": "0.12155785160882437",
+        "fraction_runs_with_pretrip_alarm": "0.01",
+        "median_lead_seconds": "4.725680000000011",
+        "min_lead_seconds": "1.7043800000001283",
+        "mean_credited_lead_seconds": "4.990379300000004"
+      },
+      {
+        "group": "all",
+        "seed": "27",
+        "detector": "tcn_next_sample",
+        "runs": "500",
+        "early_warning_recall": "1.0",
+        "missed_events": "0",
+        "false_alarm_episodes": "6",
+        "healthy_hours": "41.132678258333335",
+        "false_alarms_per_hour": "0.14586942193058924",
+        "fraction_runs_with_pretrip_alarm": "0.012",
+        "median_lead_seconds": "4.725680000000011",
+        "min_lead_seconds": "1.7043800000001283",
+        "mean_credited_lead_seconds": "4.990379300000004"
+      }
+    ]
+  },
+  "comparison_scope": "Separate evaluations: A is one fixed 75-run test split; B is out-of-fold evaluation on 500 simulations and three TCN seeds. The medians and false counts are not a matched A-versus-B comparison.",
+  "sources": [
+    {
+      "path": "source-13",
+      "sha256": "1fccae89315747dfd974199694f430efb538fb9c3b2a1aae04269f1e748bd56f"
+    },
+    {
+      "path": "source-14",
+      "sha256": "3cc36cd6c7e929452ed2b25244b380688c7ebf878116985974903a8cebae1b7a"
+    },
+    {
+      "path": "source-22",
+      "sha256": "e3448e6ad9f602a8107a66ad7f2fd1a70df7bd929ba6656b5dac72c5d79b636a"
+    },
+    {
+      "path": "source-15",
+      "sha256": "178ace47085f80d4311ac645fba2518ff2843ebe068af072baf141c418955f01"
+    }
+  ]
+}

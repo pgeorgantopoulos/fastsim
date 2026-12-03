@@ -1,3 +1,23 @@
+# Overview
+
+Fast Calorimeter Shower Simulation is a generative task for 3D images. Each generated sample is random and conditioned on scalars such as the incident energy and the incident angle, as well as the category of incident particle.
+
+$$ 
+
+Y = G(E_{inc},\tau,\theta,\phi)
+
+$$
+
+CaloChallenge 2022 models perform well on out-of-training distribution data only after additional training aka "transfer learning". They achieve that with 
+- normalizing the data (LEMURS, 2025) to be calorimeter agnostic
+- considering the calorimeter to be part of the model.
+
+We could expand the training distrubtion to capture all possible data. That'd be too costly. Foundation models cover this direction of research. Generalization is irrelevant in this context.
+
+We speculate part of generalization hides behind an interpretable calorimeter model.
+
+We propose a generative model that discretizes a learned continuous mapping from noise conditioned on $(E_{inc},\tau,\theta,\phi)$ to 3D space. The calorimeter model cannot be separable from the rest of the model. Our suggestion of interlacing this with an NSPDE model faking time as the depth dimension. This way spatial correlations can be imposed by the learned dynamics. The SPDE model doesn't necessarily have to match any underlying physics, but at least will offer interpretability or at least explainability.
+
 # Experiments
 
 * TURING asks for generalization accros particle types, geometries and tasks.
