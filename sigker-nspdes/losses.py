@@ -756,11 +756,43 @@ def target_level(cfg: dict, kernel, dataset, n: int = 128) -> float:
         grp = torch.stack([dataset.resimulate(u0, M + 1, device) for u0 in sol[:n // 2, 0]]).to(device)
         return _conditional_level(cfg, kernel, grp[:, :M], grp[:, M])
     assert P > M, f"n_per_ic = {P} fields per u0 cannot give M = {M} others for each"
+    if name in ("sigkernel", "sigkernel_pkg"):
+        return _conditional_kernel_level(cfg, kernel, sol, P, M, device)
     i   = torch.arange(len(sol))
     nbr = i[:, None] // P * P + (i[:, None] + torch.arange(1, M + 1)) % P
     vals = [(len(c), _conditional_level(cfg, kernel, sol[nbr[c]].to(device), sol[c].to(device)))
             for c in _progress(i.split(n), f"real-vs-real {name}")]
     return sum(k * v for k, v in vals) / len(sol)
+
+
+@torch.no_grad()
+def _conditional_kernel_level(cfg: dict, kernel, sol: torch.Tensor, P: int, M: int, device) -> float:
+    """The centre loop of target_level for the kernel losses, each pair k evaluated once.
+
+    Centre c scores its u0's fields c+1..c+M (cyclic) against field c. With
+    T_d = sum_p k(x_p, x_{p+d}) over every u0, the scores of all N centres sum to
+        sum_{d<M} 2(M-d)/(M(M-1)) T_d  -  2/M sum_{d<=M} T_d,
+    from P*M kernels per u0 instead of P*M*(M+1).
+
+    Args:
+        cfg: loss keys
+        kernel: SigKernel
+        sol: (N, L, ...), P consecutive solutions per u0
+        P: n_per_ic
+        M: m_per_real
+    Returns:
+        float
+    """
+    d   = torch.arange(1, M + 1, dtype=torch.float64)
+    w   = torch.where(d < M, 2 * (M - d) / (M * (M - 1)), 0.0) - 2.0 / M
+    nbr = (torch.arange(P)[:, None] + torch.arange(1, M + 1)) % P               # (P, M)
+    T   = torch.zeros(M, dtype=torch.float64)
+    for g in _progress(range(len(sol) // P), f"real-vs-real {loss_name(cfg)}"):
+        Z = score_transform(as_paths(sol[g * P:(g + 1) * P].to(device), cfg), cfg["alpha"], cfg.get("whiten_T"))
+        X = Z[nbr].flatten(0, 1)[:, None]                                       # (P*M, 1, L, D): x_{p+d}
+        Y = Z[:, None].expand(-1, M, -1, -1).flatten(0, 1)[:, None]             # (P*M, 1, L, D): x_p
+        T += kernel.grouped_gram(X, Y).view(P, M).sum(0).cpu()
+    return (w * T).sum().item() / len(sol)
 
 
 def _conditional_level(cfg: dict, kernel, X: torch.Tensor, Y: torch.Tensor) -> float:
