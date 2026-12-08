@@ -15,7 +15,7 @@ Experiments on synthetic Ginzburg-Landau data.
 - `train.py`: training, weight averaging, checkpoints, `load_checkpoint`, `generate`, `evaluate`.
 - `eval.py`: KS test, mean/std plots, `spde_recovery` and others.
 
-Each experiment has its own notebook that can run train/resume/eval. see checkpoints/ for 
+Each experiment has its own notebook with all configs in single disctionary. Modes train/resume/eval. 'resume' and 'eval' require .pt's from checkpoints/
 
 ## Losses
 
@@ -92,8 +92,6 @@ $$
 - Given $u_0$: real $y^{(i)}$, fake $u^{(i)}$, $i = 1,\dots,N$, all from the same $u_0$; grid $(t_n, x_k)$, $n \ge 1$.
 - Real vs real (floor): same metric against $N$ fresh real solutions.
 
-### Used here
-
 **KS** ([1]: marginals at selected times; NSPDE: every $(t, x)$, mean $D$ over 100 runs)
 
 $$
@@ -125,8 +123,6 @@ $$
 $$
 
 - Needs $N > d$ (else $\hat\Sigma$ singular). Floor (estimator bias): 8.7–9.3 at $N = 1000$, 55–67 at $N = 256$.
-
-### KL in the literature (not computed here)
 
 **Path KL, k-nearest neighbours** ([3], Tables 1, 3–5: joint law of the discretised SDE path; estimator [5])
 
@@ -160,6 +156,65 @@ D_{\mathrm{stsp}} = \mathrm{KL}(p \thinspace\Vert\thinspace q) \approx \sum_{b} 
 $$
 
 - $\hat p_b$, $\hat q_b$: share of true / generated states in bin $b$; high dimension: Gaussian mixture along each orbit, Monte Carlo KL [9].
+
+**$W_2$ at T** ([10], Tables 1, 5, 7: law of $u(T, \cdot)$ given $u_0$, spatially averaged; no formula given)
+
+**Mean / variance error at T** ([10], Tables 5–7)
+
+$$
+\mathrm{RMSE}_m = \Big(\frac{1}{64}\sum_{k}\big(\hat m_u(T, x_k) - \hat m_y(T, x_k)\big)^2\Big)^{1/2}, \qquad \mathrm{Err}_s = \big\Vert \hat s_u(T, \cdot)^2 - \hat s_y(T, \cdot)^2 \big\Vert_F
+$$
+
+**Relative covariance error** ([10], App. G.8, Table 14)
+
+$$
+\frac{\Vert \hat C_u - \hat C_y\Vert_F}{\Vert \hat C_y\Vert_F}, \qquad \hat C_u = \frac{1}{N-1}\sum_{i=1}^{N}\big(u^{(i)}(T, \cdot) - \hat m_u(T, \cdot)\big)\big(u^{(i)}(T, \cdot) - \hat m_u(T, \cdot)\big)^\top \in \mathbb{R}^{64 \times 64}
+$$
+
+**Event risk** ([10], App. G.5, Table 9)
+
+- Event: $\max_k \vert u^{(i)}(T, x_k)\vert \ge c$ ($c = 10$); $u_0$ positive if ≥ 10% of its $N$ samples are events.
+- Precision, recall, F1 of fake vs real labels over $u_0$s.
+
+**Spectrum log-MSE** ([11], Sec. 4, Table 2: radial shells; 1D: sine mode $j$)
+
+$$
+E_u(t_n, j) = \frac{1}{N}\sum_{i=1}^{N} \hat u_j^{(i)}(t_n)^2, \qquad \mathrm{lMSE}(t_n) = \frac{1}{64}\sum_{j=1}^{64}\big(\log E_u(t_n, j) - \log E_y(t_n, j)\big)^2
+$$
+
+**MMD², standardised $W_1$, JS** ([11], App. F.8, Table 8: field distributions; kernel bandwidth, histogram bins fixed on held-out real samples; no formulas given)
+
+**Structure functions** ([11], Table 8; $p = 2, 4$)
+
+$$
+S_p^u(t_n, r) = \frac{1}{N}\sum_{i=1}^{N}\frac{1}{64 - r}\sum_{k=1}^{64 - r} \big\vert u^{(i)}(t_n, x_{k+r}) - u^{(i)}(t_n, x_k)\big\vert^p
+$$
+
+**Integrated observables** ([11], Table 8: kinetic energy, enstrophy, palinstrophy, compared as distributions)
+
+$$
+g_0(u) = \sum_k u(t_n, x_k)^2 \thinspace\Delta x, \qquad g_1(u) = \sum_k \big(\Delta_x u(t_n, x_k)\big)^2 / \Delta x
+$$
+
+**Calibration error** ([12], Sec. 5, App. D.2; 100 equally spaced $\alpha \in (0, 1)$)
+
+$$
+\hat\alpha_{n,k} = \frac{1}{N}\sum_{i=1}^{N} \mathbf{1}\big[y^{(i)}(t_n, x_k) \in I^u_{n,k}(\alpha)\big], \qquad \mathrm{CE} = \frac{1}{31 \cdot 64}\sum_{n,k}\thinspace \underset{\alpha}{\mathrm{median}}\thinspace \big\vert\hat\alpha_{n,k} - \alpha\big\vert
+$$
+
+- $I^u_{n,k}(\alpha)$: central $\alpha$-interval of $u^{(i)}(t_n, x_k)$, $i = 1,\dots,N$.
+
+**NRMSE, $R^2$** ([12], App. D.1, Tables 1–2: needs paired $(u, y)$, i.e. shared $\xi$)
+
+$$
+\mathrm{NRMSE} = \frac{\big(\frac{1}{N}\sum_i (\hat m_u - y^{(i)})^2\big)^{1/2}}{\max_i y^{(i)} - \min_i y^{(i)}}, \qquad R^2 = 1 - \frac{\sum_i (y^{(i)} - \hat m_u)^2}{\sum_i (y^{(i)} - \bar y)^2}
+$$
+
+**Variogram score** ([12], Sec. 3.2.1: training loss there; $p = 1$, $w_{kk'} \propto 1 / \vert x_k - x_{k'}\vert$)
+
+$$
+\mathrm{VS}\big(u, y^{(i)}\big) = \sum_{k, k'} w_{kk'}\Big(\big\vert y^{(i)}(t_n, x_k) - y^{(i)}(t_n, x_{k'})\big\vert^p - \frac{1}{N}\sum_{m=1}^{N}\big\vert u^{(m)}(t_n, x_k) - u^{(m)}(t_n, x_{k'})\big\vert^p\Big)^2
+$$
 
 ## Results
 
@@ -293,6 +348,9 @@ $$
 7. Hess et al. *Generalized Teacher Forcing for Learning Chaotic Dynamics.* ICML 2023. [arXiv:2306.04406](https://arxiv.org/abs/2306.04406)
 8. Koppe et al. *Identifying nonlinear dynamical systems via generative recurrent neural networks with applications to fMRI.* PLoS Comput. Biol. 15(8):e1007263, 2019.
 9. Hershey, Olsen. *Approximating the Kullback Leibler divergence between Gaussian mixture models.* ICASSP 2007.
+10. Hidajat. *Martingale Neural Operators: Learning Stochastic Marginals via Doob–Meyer Factorization.* 2026. [arXiv:2605.15806](https://arxiv.org/abs/2605.15806)
+11. Chen et al. *NAGO: Noise-Aware Generative Operator via Flow Matching.* NeurIPS 2026. [arXiv:2610.38273](https://arxiv.org/abs/2610.38273)
+12. Pacchiardi et al. *Probabilistic Forecasting with Generative Networks via Scoring Rule Minimization.* JMLR 25, 2024. [arXiv:2112.08217](https://arxiv.org/abs/2112.08217)
 
 
 pdf this
