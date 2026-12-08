@@ -1,3 +1,3 @@
 [submodule "CaloChallenge"]
-	path = code
+	path = CaloChallenge
 	url = https://github.com/OzAmram/CaloChallenge.git
