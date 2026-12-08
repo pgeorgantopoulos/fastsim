@@ -265,4 +265,10 @@ def generate(generator, u0: torch.Tensor, ts: torch.Tensor, batch_size: int = 51
     """
     generator.sampling_mode()
     device = ts.device
-    return torch.cat([generator(u.to(device), ts).cpu() for u in u0.split(batch_size)], dim=0)
+    fake   = None
+    for i, u in zip(range(0, len(u0), batch_size), u0.split(batch_size)):
+        f = generator(u.to(device), ts).cpu()
+        if fake is None:   # filled in place: no list + cat copy of the whole set
+            fake = torch.empty(len(u0), *f.shape[1:], dtype=f.dtype)
+        fake[i:i + len(f)] = f
+    return fake

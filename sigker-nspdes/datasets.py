@@ -211,14 +211,15 @@ class GinzburgLandau2DDataset(torch.utils.data.Dataset):
         norm  = (dim_x + 1) * (dim_y + 1)
 
         u   = u0.to(device, torch.float64)
-        out = [u.float().cpu()]
-        for _ in range(dim_t - 1):
+        out = torch.empty(n, dim_t, dim_x, dim_y)   # filled in place: no list + stack copy of the whole set
+        out[:, 0] = u.float().cpu()
+        for i in range(1, dim_t):
             for _ in range(substeps):
                 u_hat = Ex.T @ (u + dt * (3 * u - u ** 3)) @ Ey / norm
                 u_hat = u_hat + amp * torch.randn_like(u_hat)
                 u     = Ex @ (u_hat / denom) @ Ey.T
-            out.append(u.float().cpu())
-        return torch.stack(out, dim=1)
+            out[:, i] = u.float().cpu()
+        return out
 
     def __len__(self):
         """Returns: N"""
